@@ -1,3 +1,5 @@
+using GeospatialArea;
+
 var builder = WebApplication.CreateBuilder(args);
 var app = builder.Build();
 
@@ -15,8 +17,8 @@ app.MapGet("/api/areas/lookup", (double x, double y) =>
 {
     if (!double.IsFinite(x) || !double.IsFinite(y))
         return Results.BadRequest(new { error = "Coordinates must be finite numbers." });
-    var match = areas.FirstOrDefault(area => Contains(area.Boundary, new Point(x, y)));
-    return match is null ? Results.NotFound() : Results.Ok(match);
+    var matches = areas.Where(area => Geometry.Contains(area.Boundary, new Point(x, y))).ToArray();
+    return matches.Length == 0 ? Results.NotFound() : Results.Ok(new { matches });
 });
 app.MapGet("/api/areas/geojson", () => Results.Ok(new
 {
@@ -35,21 +37,3 @@ app.MapGet("/api/areas/geojson", () => Results.Ok(new
 }));
 
 app.Run();
-
-static bool Contains(Point[] polygon, Point point)
-{
-    var inside = false;
-    for (var i = 0; i < polygon.Length; i++)
-    {
-        var previous = polygon[(i + polygon.Length - 1) % polygon.Length];
-        var current = polygon[i];
-        if ((current.Y > point.Y) != (previous.Y > point.Y) &&
-            point.X < (previous.X - current.X) * (point.Y - current.Y) /
-                (previous.Y - current.Y) + current.X)
-            inside = !inside;
-    }
-    return inside;
-}
-
-record Point(double X, double Y);
-record Area(string Id, string Name, Point[] Boundary);
